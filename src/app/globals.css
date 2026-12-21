@@ -872,6 +872,28 @@ nav .nav-active::after {
   background: #80518b;
 }
 
+.process-actions {
+  display: flex;
+  margin-top: auto;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.process-actions .next-state {
+  margin-top: 0;
+}
+
+.terminate-process {
+  border: 0;
+  background: transparent;
+  color: #80518b;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .quiz-section {
   display: grid;
   grid-template-columns: 1fr 0.9fr;

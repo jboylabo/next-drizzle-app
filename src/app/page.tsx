@@ -91,6 +91,14 @@ export default function HomePage() {
     );
   }
 
+  function advanceProcess() {
+    setProcessStep((current) => {
+      if (current === 3) return 1;
+      if (current === 4) return 0;
+      return current + 1;
+    });
+  }
+
   return (
     <main>
       <header className="site-header">
@@ -354,13 +362,29 @@ export default function HomePage() {
             <div className="process-result">
               現在の状態 <strong>{processStatus}</strong>
             </div>
-            <button
-              type="button"
-              className="next-state"
-              onClick={() => setProcessStep((value) => (value + 1) % 5)}
-            >
-              次の状態へ <span>→</span>
-            </button>
+            <div className="process-actions">
+              <button
+                type="button"
+                className="next-state"
+                onClick={advanceProcess}
+              >
+                {processStep === 4
+                  ? "新しいプロセスを生成"
+                  : processStep === 3
+                    ? "実行待ちへ戻す"
+                    : "次の状態へ"}{" "}
+                <span>→</span>
+              </button>
+              {(processStep === 2 || processStep === 3) && (
+                <button
+                  type="button"
+                  className="terminate-process"
+                  onClick={() => setProcessStep(4)}
+                >
+                  プロセスを終了する
+                </button>
+              )}
+            </div>
           </article>
         </div>
       </section>
