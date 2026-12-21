@@ -834,18 +834,13 @@ nav .nav-active::after {
   font-style: normal;
 }
 
-.process-flow .current,
-.process-flow .passed {
+.process-flow .current {
   color: #80518b;
   font-weight: 800;
 }
 
-.process-flow .current i,
-.process-flow .passed i {
-  border-color: #80518b;
-}
-
 .process-flow .current i {
+  border-color: #80518b;
   background: #80518b;
   color: white;
 }

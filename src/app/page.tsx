@@ -345,15 +345,9 @@ export default function HomePage() {
                 (status, index) => (
                   <span
                     key={status}
-                    className={
-                      index === processStep
-                        ? "current"
-                        : index < processStep
-                          ? "passed"
-                          : ""
-                    }
+                    className={index === processStep ? "current" : ""}
                   >
-                    <i>{index < processStep ? "✓" : index + 1}</i>
+                    <i>{index + 1}</i>
                     {status}
                   </span>
                 ),
