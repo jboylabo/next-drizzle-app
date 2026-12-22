@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "しくみラボ | コンピューターの基本を学ぶ",
-  description: "CPU、メモリ、プロセスの役割を動かしながら学べる入門教材",
+  title: "コンピューター基礎シミュレーター",
+  description: "CPU、メモリ、プロセスの動きをログで学べるシミュレーター",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

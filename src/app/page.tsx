@@ -1,445 +1,424 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
-type LessonId = "cpu" | "memory" | "process";
+type LogType = "CPU" | "MEMORY" | "PROCESS" | "SERVER" | "SYSTEM";
 
-type Lesson = {
-  id: LessonId;
-  number: string;
-  label: string;
-  title: string;
-  description: string;
-  accent: string;
+type LogEntry = {
+  id: number;
+  time: string;
+  type: LogType;
+  message: string;
 };
 
-const lessons: Lesson[] = [
+type ProcessItem = {
+  id: number;
+  name: string;
+  state: "実行待ち" | "実行中" | "待機中";
+};
+
+type ServerSnapshot = {
+  pid: number;
+  uptimeSeconds: number;
+  cpuCores: number;
+  heapUsedMb: number;
+  rssMb: number;
+  nodeVersion: string;
+};
+
+const initialLogs: LogEntry[] = [
   {
-    id: "cpu",
-    number: "01",
-    label: "CPU",
-    title: "考えて、命令を実行する",
-    description:
-      "CPUはコンピューターの頭脳。命令を読み取り、計算し、ほかの部品へ指示を出します。",
-    accent: "#ef7f55",
-  },
-  {
-    id: "memory",
-    number: "02",
-    label: "メモリ",
-    title: "作業中のデータを置いておく",
-    description:
-      "メモリはCPUがすぐ使うデータの作業机。広いほど、同時に多くの作業を進められます。",
-    accent: "#5c83d6",
-  },
-  {
-    id: "process",
-    number: "03",
-    label: "プロセス",
-    title: "動いているプログラムを管理する",
-    description:
-      "プロセスは実行中のプログラム。OSが順番や使える資源を管理しています。",
-    accent: "#b777c3",
+    id: 1,
+    time: "--:--:--",
+    type: "SYSTEM",
+    message: "シミュレーターを起動しました。操作すると、ここにログが表示されます。",
   },
 ];
 
-const lessonPoints: Record<
-  LessonId,
-  { term: string; description: string }[]
-> = {
-  cpu: [
-    { term: "コア", description: "命令を処理する中心部分" },
-    { term: "クロック", description: "処理する速さの目安" },
-    { term: "命令サイクル", description: "取得・解読・実行のくり返し" },
-  ],
-  memory: [
-    { term: "容量", description: "同時に置けるデータの量" },
-    { term: "RAM", description: "電源を切ると内容が消える記憶領域" },
-    { term: "スワップ", description: "足りない分をストレージで補う仕組み" },
-  ],
-  process: [
-    { term: "PID", description: "プロセスを見分ける番号" },
-    { term: "状態", description: "実行中・待機中などの現在地" },
-    { term: "スケジューラ", description: "CPUを使う順番を決める仕組み" },
-  ],
-};
-
 export default function HomePage() {
-  const [activeLesson, setActiveLesson] = useState<LessonId>("cpu");
-  const [completed, setCompleted] = useState<LessonId[]>([]);
-  const [cpuLoad, setCpuLoad] = useState(38);
-  const [memoryBlocks, setMemoryBlocks] = useState(5);
-  const [processStep, setProcessStep] = useState(0);
-  const [answer, setAnswer] = useState<string | null>(null);
-
-  const lesson = lessons.find((item) => item.id === activeLesson)!;
-  const progress = Math.round((completed.length / lessons.length) * 100);
-
-  const processStatus = useMemo(
-    () => ["生成", "実行待ち", "実行中", "待機", "終了"][processStep],
-    [processStep],
+  const [cpuUsage, setCpuUsage] = useState(12);
+  const [memoryUsage, setMemoryUsage] = useState(2);
+  const [processes, setProcesses] = useState<ProcessItem[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>(initialLogs);
+  const [nextProcessId, setNextProcessId] = useState(1001);
+  const [serverSnapshot, setServerSnapshot] = useState<ServerSnapshot | null>(
+    null,
   );
+  const [serverLoading, setServerLoading] = useState(false);
 
-  function selectLesson(id: LessonId) {
-    setActiveLesson(id);
-    setAnswer(null);
+  function addLog(type: LogType, message: string) {
+    const entry: LogEntry = {
+      id: Date.now() + Math.random(),
+      time: new Date().toLocaleTimeString("ja-JP", { hour12: false }),
+      type,
+      message,
+    };
+    setLogs((current) => [...current, entry]);
   }
 
-  function completeLesson() {
-    setCompleted((current) =>
-      current.includes(activeLesson) ? current : [...current, activeLesson],
+  function runCpuTask() {
+    const next = Math.min(100, cpuUsage + 22);
+    setCpuUsage(next);
+    addLog(
+      "CPU",
+      `計算タスクを実行しました。使用率が ${cpuUsage}% から ${next}% に上がりました。`,
     );
   }
 
-  function advanceProcess() {
-    setProcessStep((current) => {
-      if (current === 3) return 1;
-      if (current === 4) return 0;
-      return current + 1;
-    });
+  function coolDownCpu() {
+    const next = Math.max(0, cpuUsage - 18);
+    setCpuUsage(next);
+    addLog(
+      "CPU",
+      `タスクを終了しました。使用率が ${cpuUsage}% から ${next}% に下がりました。`,
+    );
+  }
+
+  function allocateMemory() {
+    const next = Math.min(8, memoryUsage + 1);
+    setMemoryUsage(next);
+    if (next === memoryUsage) {
+      addLog("MEMORY", "空きメモリがありません。8 GBすべて使用中です。");
+    } else {
+      addLog(
+        "MEMORY",
+        `1 GBを確保しました。使用量は ${next} GB / 8 GB です。`,
+      );
+    }
+  }
+
+  function releaseMemory() {
+    const next = Math.max(0, memoryUsage - 1);
+    setMemoryUsage(next);
+    if (next === memoryUsage) {
+      addLog("MEMORY", "解放できるメモリがありません。");
+    } else {
+      addLog(
+        "MEMORY",
+        `1 GBを解放しました。使用量は ${next} GB / 8 GB です。`,
+      );
+    }
+  }
+
+  function createProcess() {
+    const process: ProcessItem = {
+      id: nextProcessId,
+      name: `task-${nextProcessId}`,
+      state: processes.some((item) => item.state === "実行中")
+        ? "実行待ち"
+        : "実行中",
+    };
+    setProcesses((current) => [...current, process]);
+    setNextProcessId((current) => current + 1);
+    addLog(
+      "PROCESS",
+      `PID ${process.id} を生成しました。現在の状態は「${process.state}」です。`,
+    );
+  }
+
+  function changeProcessState(id: number) {
+    const target = processes.find((process) => process.id === id);
+    if (!target) return;
+    const nextState =
+      target.state === "実行中"
+        ? "待機中"
+        : target.state === "待機中"
+          ? "実行待ち"
+          : "実行中";
+    setProcesses((current) =>
+      current.map((process) =>
+        process.id === id ? { ...process, state: nextState } : process,
+      ),
+    );
+    addLog(
+      "PROCESS",
+      `PID ${id} の状態を「${target.state}」から「${nextState}」へ変更しました。`,
+    );
+  }
+
+  function terminateProcess(id: number) {
+    setProcesses((current) =>
+      current.filter((process) => process.id !== id),
+    );
+    addLog("PROCESS", `PID ${id} を終了し、一覧から削除しました。`);
+  }
+
+  function resetSimulator() {
+    setCpuUsage(12);
+    setMemoryUsage(2);
+    setProcesses([]);
+    setServerSnapshot(null);
+    setLogs([
+      {
+        id: Date.now(),
+        time: new Date().toLocaleTimeString("ja-JP", { hour12: false }),
+        type: "SYSTEM",
+        message: "すべての状態を初期値に戻しました。",
+      },
+    ]);
+  }
+
+  async function runServerExperiment(experiment: "snapshot" | "cpu" | "memory") {
+    setServerLoading(true);
+    addLog(
+      "SERVER",
+      `${experiment === "snapshot" ? "GET" : "POST"} /api/system を送信しました。`,
+    );
+
+    try {
+      const response = await fetch("/api/system", {
+        method: experiment === "snapshot" ? "GET" : "POST",
+        headers:
+          experiment === "snapshot"
+            ? undefined
+            : { "Content-Type": "application/json" },
+        body:
+          experiment === "snapshot"
+            ? undefined
+            : JSON.stringify({ experiment }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) throw new Error(data.error ?? "実験に失敗しました。");
+
+      const snapshot = data.snapshot ?? data.result;
+      setServerSnapshot(snapshot);
+
+      if (experiment === "cpu") {
+        addLog(
+          "SERVER",
+          `CPU計算が ${data.result.durationMs} ms で完了しました。同じNode.jsプロセスのPIDは ${snapshot.pid} です。`,
+        );
+      } else if (experiment === "memory") {
+        addLog(
+          "SERVER",
+          `配列を確保し、ヒープ使用量が ${data.result.heapBeforeMb} MB から ${data.result.heapAfterMb} MB に変化しました。`,
+        );
+      } else {
+        addLog(
+          "SERVER",
+          `Node.jsプロセス PID ${snapshot.pid} の実測値を取得しました。`,
+        );
+      }
+    } catch (error) {
+      addLog(
+        "SERVER",
+        error instanceof Error ? error.message : "サーバー実験に失敗しました。",
+      );
+    } finally {
+      setServerLoading(false);
+    }
   }
 
   return (
-    <main>
-      <header className="site-header">
-        <a className="brand" href="#top" aria-label="しくみラボ ホーム">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-          しくみラボ
-        </a>
-        <nav aria-label="メインナビゲーション">
-          <a className="nav-active" href="#lessons">
-            学ぶ
-          </a>
-          <a href="#simulator">ためす</a>
-          <a href="#quiz">チェック</a>
-        </nav>
-        <div className="header-progress" aria-label={`学習進捗 ${progress}%`}>
-          <span className="progress-label">進捗</span>
-          <span className="progress-track">
-            <span style={{ width: `${progress}%` }} />
-          </span>
-          <strong>{progress}%</strong>
+    <main className="app-shell">
+      <header className="app-header">
+        <div>
+          <h1>コンピューター基礎シミュレーター</h1>
+          <p>CPU・メモリ・プロセスを操作して、ログで動きを確認します。</p>
         </div>
+        <button type="button" className="reset-button" onClick={resetSimulator}>
+          初期化
+        </button>
       </header>
 
-      <section className="hero" id="top">
-        <div className="eyebrow">
-          <span />
-          COMPUTER BASICS
-        </div>
-        <h1>
-          コンピューターの
-          <br />
-          <em>中身</em>をのぞいてみよう。
-        </h1>
-        <p>
-          いつも使っているパソコンやスマートフォン。
-          <br />
-          その中では、どんなことが起きているのでしょう？
-        </p>
-        <div className="hero-illustration" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="chip">
-            <span className="chip-label">CPU</span>
-            <i className="chip-line line-one" />
-            <i className="chip-line line-two" />
-            <i className="chip-line line-three" />
-          </div>
-          <div className="floating-card card-memory">
-            <span className="tiny-bars">
-              <i />
-              <i />
-              <i />
-            </span>
-            MEMORY
-          </div>
-          <div className="floating-card card-process">
-            <span className="status-dot" />
-            PROCESS
-          </div>
-        </div>
-      </section>
+      <div className="notice">
+        これは学習用のシミュレーションです。実際の端末のCPUやメモリは操作しません。
+      </div>
 
-      <section className="lesson-section" id="lessons">
-        <div className="section-heading">
-          <div>
-            <span className="section-number">01</span>
-            <p>まずはここから</p>
+      <section className="control-grid" aria-label="シミュレーター操作">
+        <article className="panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-number">01</span>
+              <h2>CPU</h2>
+            </div>
+            <strong>{cpuUsage}%</strong>
           </div>
-          <h2>3つの役割を知る</h2>
-          <p>
-            コンピューターを支える基本の仕組みを、
-            <br />
-            ひとつずつ見ていきましょう。
-          </p>
-        </div>
-
-        <div className="lesson-tabs" role="tablist" aria-label="学習する単元">
-          {lessons.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={item.id === activeLesson}
-              className={item.id === activeLesson ? "active" : ""}
-              onClick={() => selectLesson(item.id)}
-            >
-              <span>{item.number}</span>
-              {item.label}
-              {completed.includes(item.id) && (
-                <i className="check-mark" aria-label="完了">
-                  ✓
-                </i>
-              )}
+          <p>命令を計算する部品です。仕事が増えると使用率が上がります。</p>
+          <div className="meter" aria-label={`CPU使用率 ${cpuUsage}%`}>
+            <span style={{ width: `${cpuUsage}%` }} />
+          </div>
+          <div className="button-row">
+            <button type="button" onClick={runCpuTask}>
+              計算を実行
             </button>
-          ))}
-        </div>
-
-        <article
-          className="lesson-card"
-          style={{ "--accent": lesson.accent } as React.CSSProperties}
-        >
-          <div className={`lesson-visual visual-${activeLesson}`}>
-            {activeLesson === "cpu" && (
-              <div className="cpu-diagram" aria-label="CPUの図">
-                <span>CORE 1</span>
-                <span>CORE 2</span>
-                <span>CORE 3</span>
-                <span>CORE 4</span>
-              </div>
-            )}
-            {activeLesson === "memory" && (
-              <div className="memory-diagram" aria-label="メモリの図">
-                {Array.from({ length: 12 }).map((_, index) => (
-                  <span key={index} className={index < 8 ? "filled" : ""} />
-                ))}
-              </div>
-            )}
-            {activeLesson === "process" && (
-              <div className="process-diagram" aria-label="プロセスの図">
-                <span>APP</span>
-                <i />
-                <span>OS</span>
-                <i />
-                <span>CPU</span>
-              </div>
-            )}
+            <button type="button" className="secondary" onClick={coolDownCpu}>
+              タスクを終了
+            </button>
           </div>
+        </article>
 
-          <div className="lesson-copy">
-            <span className="lesson-kicker">
-              LESSON {lesson.number} · {lesson.label}
-            </span>
-            <h3>{lesson.title}</h3>
-            <p>{lesson.description}</p>
-            <dl>
-              {lessonPoints[activeLesson].map((point) => (
-                <div key={point.term}>
-                  <dt>{point.term}</dt>
-                  <dd>{point.description}</dd>
+        <article className="panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-number">02</span>
+              <h2>メモリ</h2>
+            </div>
+            <strong>{memoryUsage} / 8 GB</strong>
+          </div>
+          <p>作業中のデータを一時的に置く場所です。確保と解放を試せます。</p>
+          <div className="memory-blocks" aria-label={`メモリ使用量 ${memoryUsage} GB`}>
+            {Array.from({ length: 8 }).map((_, index) => (
+              <span key={index} className={index < memoryUsage ? "used" : ""} />
+            ))}
+          </div>
+          <div className="button-row">
+            <button type="button" onClick={allocateMemory}>
+              1 GB 確保
+            </button>
+            <button type="button" className="secondary" onClick={releaseMemory}>
+              1 GB 解放
+            </button>
+          </div>
+        </article>
+
+        <article className="panel process-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-number">03</span>
+              <h2>プロセス</h2>
+            </div>
+            <strong>{processes.length} 件</strong>
+          </div>
+          <p>実行中のプログラムです。OSが状態と順番を管理します。</p>
+          <button type="button" onClick={createProcess}>
+            新しいプロセスを生成
+          </button>
+
+          <div className="process-list">
+            {processes.length === 0 ? (
+              <p className="empty-state">プロセスはありません。</p>
+            ) : (
+              processes.map((process) => (
+                <div className="process-row" key={process.id}>
+                  <div>
+                    <strong>{process.name}</strong>
+                    <span>PID {process.id}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`state state-${process.state}`}
+                    onClick={() => changeProcessState(process.id)}
+                    title="クリックして次の状態へ"
+                  >
+                    {process.state}
+                  </button>
+                  <button
+                    type="button"
+                    className="delete-button"
+                    onClick={() => terminateProcess(process.id)}
+                    aria-label={`PID ${process.id} を終了`}
+                  >
+                    終了
+                  </button>
                 </div>
-              ))}
-            </dl>
-            <button
-              className="complete-button"
-              type="button"
-              onClick={completeLesson}
-            >
-              {completed.includes(activeLesson)
-                ? "この単元は完了です"
-                : "わかった！ 完了にする"}
-              <span>{completed.includes(activeLesson) ? "✓" : "→"}</span>
-            </button>
+              ))
+            )}
           </div>
         </article>
       </section>
 
-      <section className="simulator-section" id="simulator">
-        <div className="section-heading compact">
-          <div>
-            <span className="section-number">02</span>
-            <p>動かして理解する</p>
-          </div>
-          <h2>しくみをためす</h2>
-          <p>数字を変えて、それぞれの役割を観察してみましょう。</p>
-        </div>
-
-        <div className="simulator-grid">
-          <article className="sim-card cpu-sim">
-            <span className="sim-label">CPU</span>
-            <h3>処理の混み具合</h3>
-            <div
-              className="gauge"
-              style={{ "--load": `${cpuLoad * 3.6}deg` } as React.CSSProperties}
-            >
-              <div>
-                <strong>{cpuLoad}</strong>
-                <span>%</span>
-              </div>
-            </div>
-            <input
-              aria-label="CPU使用率"
-              type="range"
-              min="0"
-              max="100"
-              value={cpuLoad}
-              onChange={(event) => setCpuLoad(Number(event.target.value))}
-            />
-            <p>
-              {cpuLoad > 80
-                ? "CPUが大忙し。処理が遅くなるかもしれません。"
-                : cpuLoad > 45
-                  ? "複数の仕事を同時に処理しています。"
-                  : "まだ余裕があります。次の命令を待てます。"}
-            </p>
-          </article>
-
-          <article className="sim-card memory-sim">
-            <span className="sim-label">MEMORY</span>
-            <h3>作業机を使う</h3>
-            <div className="block-grid">
-              {Array.from({ length: 10 }).map((_, index) => (
-                <span key={index} className={index < memoryBlocks ? "used" : ""}>
-                  {index < memoryBlocks ? "●" : ""}
-                </span>
-              ))}
-            </div>
-            <div className="stepper">
-              <button
-                type="button"
-                onClick={() =>
-                  setMemoryBlocks((value) => Math.max(0, value - 1))
-                }
-                aria-label="メモリ使用量を減らす"
-              >
-                −
-              </button>
-              <strong>{memoryBlocks} / 10 GB</strong>
-              <button
-                type="button"
-                onClick={() =>
-                  setMemoryBlocks((value) => Math.min(10, value + 1))
-                }
-                aria-label="メモリ使用量を増やす"
-              >
-                ＋
-              </button>
-            </div>
-            <p>
-              {memoryBlocks >= 9
-                ? "机がいっぱい。使わないデータを片づける必要があります。"
-                : "色のついたマスが、いま使っている領域です。"}
-            </p>
-          </article>
-
-          <article className="sim-card process-sim">
-            <span className="sim-label">PROCESS</span>
-            <h3>状態を進める</h3>
-            <div className="process-flow">
-              {["生成", "待ち", "実行", "待機", "終了"].map(
-                (status, index) => (
-                  <span
-                    key={status}
-                    className={index === processStep ? "current" : ""}
-                  >
-                    <i>{index + 1}</i>
-                    {status}
-                  </span>
-                ),
-              )}
-            </div>
-            <div className="process-result">
-              現在の状態 <strong>{processStatus}</strong>
-            </div>
-            <div className="process-actions">
-              <button
-                type="button"
-                className="next-state"
-                onClick={advanceProcess}
-              >
-                {processStep === 4
-                  ? "新しいプロセスを生成"
-                  : processStep === 3
-                    ? "実行待ちへ戻す"
-                    : "次の状態へ"}{" "}
-                <span>→</span>
-              </button>
-              {(processStep === 2 || processStep === 3) && (
-                <button
-                  type="button"
-                  className="terminate-process"
-                  onClick={() => setProcessStep(4)}
-                >
-                  プロセスを終了する
-                </button>
-              )}
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="quiz-section" id="quiz">
-        <div>
-          <span className="quiz-number">03</span>
-          <span className="quiz-label">QUICK CHECK</span>
-          <h2>どの部品の説明？</h2>
-          <p>「CPUがすぐ使うデータを、一時的に置いておく作業机」</p>
-        </div>
-        <div className="answers">
-          {["CPU", "メモリ", "プロセス"].map((option) => (
+      <section className="server-panel" aria-labelledby="server-heading">
+        <div className="server-copy">
+          <span>実際のNext.jsで確認</span>
+          <h2 id="server-heading">Route HandlerとNode.js</h2>
+          <p>
+            下の操作は <code>/api/system</code> を呼び出します。シミュレーションではなく、
+            このNext.jsサーバーのプロセスとメモリから値を取得します。
+          </p>
+          <div className="button-row">
             <button
-              key={option}
               type="button"
-              className={
-                answer === option
-                  ? option === "メモリ"
-                    ? "correct"
-                    : "incorrect"
-                  : ""
-              }
-              onClick={() => setAnswer(option)}
+              onClick={() => runServerExperiment("snapshot")}
+              disabled={serverLoading}
             >
-              {option}
-              <span>
-                {answer === option
-                  ? option === "メモリ"
-                    ? "正解 ✓"
-                    : "もう一度"
-                  : "○"}
-              </span>
+              サーバー状態を取得
             </button>
-          ))}
-          {answer && (
-            <p
-              className={
-                answer === "メモリ" ? "feedback correct-text" : "feedback"
-              }
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => runServerExperiment("cpu")}
+              disabled={serverLoading}
             >
-              {answer === "メモリ"
-                ? "その通り。メモリは、CPUが作業中のデータを置く場所です。"
-                : "ヒント：容量はGBで表し、電源を切ると中身が消えます。"}
-            </p>
+              CPU計算を実行
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => runServerExperiment("memory")}
+              disabled={serverLoading}
+            >
+              メモリ確保を実行
+            </button>
+          </div>
+        </div>
+        <div className="server-values">
+          {serverSnapshot ? (
+            <dl>
+              <div>
+                <dt>PID</dt>
+                <dd>{serverSnapshot.pid}</dd>
+              </div>
+              <div>
+                <dt>Node.js</dt>
+                <dd>{serverSnapshot.nodeVersion}</dd>
+              </div>
+              <div>
+                <dt>CPUコア</dt>
+                <dd>{serverSnapshot.cpuCores}</dd>
+              </div>
+              <div>
+                <dt>ヒープ</dt>
+                <dd>{serverSnapshot.heapUsedMb} MB</dd>
+              </div>
+              <div>
+                <dt>RSS</dt>
+                <dd>{serverSnapshot.rssMb} MB</dd>
+              </div>
+              <div>
+                <dt>稼働時間</dt>
+                <dd>{serverSnapshot.uptimeSeconds} 秒</dd>
+              </div>
+            </dl>
+          ) : (
+            <p>「サーバー状態を取得」を押すと、実測値を表示します。</p>
           )}
         </div>
       </section>
 
-      <footer>
-        <a className="brand footer-brand" href="#top">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-          しくみラボ
-        </a>
-        <p>小さな「なるほど」から、コンピューターを好きになる。</p>
-        <a href="#top">ページの先頭へ ↑</a>
-      </footer>
+      <section className="log-panel" aria-labelledby="log-heading">
+        <div className="log-header">
+          <div>
+            <h2 id="log-heading">操作ログ</h2>
+            <p>上の操作による状態の変化を時系列で表示します。</p>
+          </div>
+          <button
+            type="button"
+            className="clear-button"
+            onClick={() => setLogs([])}
+            disabled={logs.length === 0}
+          >
+            ログを消去
+          </button>
+        </div>
+
+        <div className="log-list" aria-live="polite">
+          {logs.length === 0 ? (
+            <p className="empty-log">ログはありません。</p>
+          ) : (
+            [...logs].reverse().map((log) => (
+              <div className="log-row" key={log.id}>
+                <time>{log.time}</time>
+                <span className={`log-type type-${log.type.toLowerCase()}`}>
+                  {log.type}
+                </span>
+                <p>{log.message}</p>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
     </main>
   );
 }
