@@ -23,9 +23,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as { experiment?: string };
+  const experiment = new URL(request.url).searchParams.get("experiment");
 
-  if (body.experiment === "cpu") {
+  if (experiment === "cpu") {
     const startedAt = performance.now();
     let checksum = 0;
     for (let index = 0; index < 2_000_000; index += 1) {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     });
   }
 
-  if (body.experiment === "memory") {
+  if (experiment === "memory") {
     const beforeMb = process.memoryUsage().heapUsed / 1024 / 1024;
     const values = new Array(250_000).fill("nextjs-memory-lab");
     const afterMb = process.memoryUsage().heapUsed / 1024 / 1024;

@@ -187,21 +187,16 @@ export default function HomePage() {
     setServerLoading(true);
     addLog(
       "SERVER",
-      `${experiment === "snapshot" ? "GET" : "POST"} /api/system を送信しました。`,
+      `${experiment === "snapshot" ? "GET /api/system" : `POST /api/system?experiment=${experiment}`} を送信しました。`,
     );
 
     try {
-      const response = await fetch("/api/system", {
-        method: experiment === "snapshot" ? "GET" : "POST",
-        headers:
-          experiment === "snapshot"
-            ? undefined
-            : { "Content-Type": "application/json" },
-        body:
-          experiment === "snapshot"
-            ? undefined
-            : JSON.stringify({ experiment }),
-      });
+      const response =
+        experiment === "snapshot"
+          ? await fetch("/api/system")
+          : await fetch(`/api/system?experiment=${experiment}`, {
+              method: "POST",
+            });
       const data = await response.json();
 
       if (!response.ok) throw new Error(data.error ?? "実験に失敗しました。");
