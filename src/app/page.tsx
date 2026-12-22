@@ -220,6 +220,7 @@ export default function HomePage() {
           `Node.jsプロセス PID ${snapshot.pid} の実測値を取得しました。`,
         );
       }
+      addLog("SERVER", data.explanation);
     } catch (error) {
       addLog(
         "SERVER",
