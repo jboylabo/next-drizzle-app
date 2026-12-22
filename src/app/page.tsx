@@ -125,11 +125,25 @@ export default function HomePage() {
         : target.state === "待機中"
           ? "実行待ち"
           : "実行中";
+    const preempted =
+      nextState === "実行中"
+        ? processes.find((process) => process.state === "実行中")
+        : undefined;
     setProcesses((current) =>
-      current.map((process) =>
-        process.id === id ? { ...process, state: nextState } : process,
-      ),
+      current.map((process) => {
+        if (process.id === id) return { ...process, state: nextState };
+        if (process.id === preempted?.id) {
+          return { ...process, state: "実行待ち" };
+        }
+        return process;
+      }),
     );
+    if (preempted) {
+      addLog(
+        "PROCESS",
+        `PID ${preempted.id} を「実行待ち」へ戻し、CPUを PID ${id} に切り替えます（コンテキストスイッチ）。`,
+      );
+    }
     addLog(
       "PROCESS",
       `PID ${id} の状態を「${target.state}」から「${nextState}」へ変更しました。`,
