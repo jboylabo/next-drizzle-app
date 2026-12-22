@@ -26,6 +26,9 @@ type ServerSnapshot = {
   nodeVersion: string;
 };
 
+const CPU_IDLE = 12;
+const CPU_PER_TASK = 22;
+
 const initialLogs: LogEntry[] = [
   {
     id: 1,
@@ -36,7 +39,7 @@ const initialLogs: LogEntry[] = [
 ];
 
 export default function HomePage() {
-  const [cpuUsage, setCpuUsage] = useState(12);
+  const [cpuUsage, setCpuUsage] = useState(CPU_IDLE);
   const [memoryUsage, setMemoryUsage] = useState(2);
   const [processes, setProcesses] = useState<ProcessItem[]>([]);
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs);
@@ -57,7 +60,11 @@ export default function HomePage() {
   }
 
   function runCpuTask() {
-    const next = Math.min(100, cpuUsage + 22);
+    if (cpuUsage >= 100) {
+      addLog("CPU", "使用率が100%です。タスクを終了するまで追加できません。");
+      return;
+    }
+    const next = cpuUsage + CPU_PER_TASK;
     setCpuUsage(next);
     addLog(
       "CPU",
@@ -66,7 +73,11 @@ export default function HomePage() {
   }
 
   function coolDownCpu() {
-    const next = Math.max(0, cpuUsage - 18);
+    if (cpuUsage <= CPU_IDLE) {
+      addLog("CPU", "終了できるタスクがありません。");
+      return;
+    }
+    const next = cpuUsage - CPU_PER_TASK;
     setCpuUsage(next);
     addLog(
       "CPU",
@@ -158,7 +169,7 @@ export default function HomePage() {
   }
 
   function resetSimulator() {
-    setCpuUsage(12);
+    setCpuUsage(CPU_IDLE);
     setMemoryUsage(2);
     setProcesses([]);
     setServerSnapshot(null);
